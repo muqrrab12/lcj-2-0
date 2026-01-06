@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LCJ Mastery | OpenAI Command Center</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap');
+        
+        :root { 
+            --primary: #10a37f; 
+            --bg-dark: radial-gradient(at top left, #0f172a, #1e1b4b, #020617); 
+            --bg-light: radial-gradient(at top left, #f8fafc, #e2e8f0, #cbd5e1);
+            --panel-dark: rgba(30, 41, 59, 0.4); 
+            --panel-light: rgba(255, 255, 255, 0.8);
+            --text-dark: #f8fafc; 
+            --text-light: #0f172a;
+        }
+        
+        [data-theme="dark"] {
+            background: var(--bg-dark);
+            color: var(--text-dark);
+        }
+        
+        [data-theme="light"] {
+            background: var(--bg-light);
+            color: var(--text-light);
+        }
+        
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            min-height: 100vh; 
+            transition: 0.3s; 
+            overflow-x: hidden; 
+        }
+        
+        [data-theme="dark"] .glass-panel { 
+            background: var(--panel-dark); 
+            backdrop-filter: blur(20px); 
+            border: 1px solid rgba(128, 128, 128, 0.1); 
+        }
+        
+        [data-theme="light"] .glass-panel { 
+            background: var(--panel-light); 
+            backdrop-filter: blur(20px); 
+            border: 1px solid rgba(0, 0, 0, 0.1); 
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        #days-container { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1rem; min-width: 1250px; }
+        .task-card { cursor: grab; transition: 0.2s; position: relative; }
+        .task-card:hover .edit-btn { opacity: 1; }
+        .edit-btn { opacity: 0; transition: 0.2s; position: absolute; bottom: 8px; right: 8px; }
+        .dragging { opacity: 0.3; }
+        .drag-over { background: rgba(16, 163, 127, 0.1) !important; outline: 2px dashed #10a37f; }
+        .ai-loading { animation: pulse 1.5s infinite; color: #10a37f; }
+        @keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+        
+        /* Progress Color Styles */
+        [data-theme="dark"] .progress-0 { background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(220, 38, 38, 0.1)) !important; border: 1px solid rgba(239, 68, 68, 0.4) !important; }
+        [data-theme="dark"] .progress-25 { background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(245, 158, 11, 0.1)) !important; border: 1px solid rgba(251, 191, 36, 0.4) !important; }
+        [data-theme="dark"] .progress-50 { background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(37, 99, 235, 0.1)) !important; border: 1px solid rgba(59, 130, 246, 0.4) !important; }
+        [data-theme="dark"] .progress-75 { background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(124, 58, 237, 0.1)) !important; border: 1px solid rgba(139, 92, 246, 0.4) !important; }
+        [data-theme="dark"] .progress-100 { background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.1)) !important; border: 1px solid rgba(16, 185, 129, 0.4) !important; }
+        
+        [data-theme="light"] .progress-0 { background: linear-gradient(135deg, rgba(239, 68, 68, 0.3), rgba(220, 38, 38, 0.2)) !important; border: 1px solid rgba(239, 68, 68, 0.6) !important; }
+        [data-theme="light"] .progress-25 { background: linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.2)) !important; border: 1px solid rgba(251, 191, 36, 0.6) !important; }
+        [data-theme="light"] .progress-50 { background: linear-gradient(135deg, rgba(59, 130, 246, 0.3), rgba(37, 99, 235, 0.2)) !important; border: 1px solid rgba(59, 130, 246, 0.6) !important; }
+        [data-theme="light"] .progress-75 { background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(124, 58, 237, 0.2)) !important; border: 1px solid rgba(139, 92, 246, 0.6) !important; }
+        [data-theme="light"] .progress-100 { background: linear-gradient(135deg, rgba(16, 185, 129, 0.3), rgba(5, 150, 105, 0.2)) !important; border: 1px solid rgba(16, 185, 129, 0.6) !important; }
+        
+        /* Notification Badge */
+        .notification-badge { position: absolute; top: -8px; right: -8px; background: #ef4444; color: white; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; animation: bounce 0.5s; }
+        @keyframes bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+        
+        /* Notification Panel */
+        #notification-panel { max-height: 400px; overflow-y: auto; width: 320px; }
+        
+        [data-theme="dark"] .notification-item { border-left: 3px solid #10a37f; transition: 0.2s; }
+        [data-theme="dark"] .notification-item:hover { background: rgba(16, 163, 127, 0.1); }
+        [data-theme="light"] .notification-item { border-left: 3px solid #10a37f; transition: 0.2s; background: rgba(255, 255, 255, 0.5); }
+        [data-theme="light"] .notification-item:hover { background: rgba(16, 163, 127, 0.2); }
+        
+        /* Theme Toggle */
+        .theme-toggle { position: relative; width: 60px; height: 30px; background: rgba(128, 128, 128, 0.2); border-radius: 15px; cursor: pointer; transition: 0.3s; }
+        .theme-toggle-slider { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; background: white; border-radius: 50%; transition: 0.3s; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+        .theme-toggle.active .theme-toggle-slider { transform: translateX(30px); }
+        
+        /* Light mode specific styles */
+        [data-theme="light"] input, [data-theme="light"] select, [data-theme="light"] button {
+            color: #0f172a;
+        }
+        
+        [data-theme="light"] .bg-black\/10 {
+            background: rgba(0, 0, 0, 0.05) !important;
+        }
+        
+        [data-theme="light"] .border-white\/10 {
+            border-color: rgba(0, 0, 0, 0.1) !important;
+        }
+        
+        /* Daily Progress Bar Styles */
+        .day-progress-bar {
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            transition: all 0.5s ease;
+        }
+        
+        [data-theme="dark"] .day-progress-bar {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        [data-theme="light"] .day-progress-bar {
+            background: rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+        
+        .day-progress-fill {
+            height: 100%;
+            transition: all 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 4px;
+        }
+        
+        @media print { .no-print { display: none !important; } body { background: white !important; color: black !important; } }
+    </style>
+</head>
+<body class="p-4 lg:p-8">
+    <audio id="timer-alarm" loop>
+        <source src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" type="audio/ogg">
+    </audio>
+    <audio id="success-sound" src="https://actions.google.com/sounds/v1/cartoon/pop.ogg" preload="auto"></audio>
+    <audio id="delete-sound" src="https://actions.google.com/sounds/v1/cartoon/slide_whistle.ogg" preload="auto"></audio>
+    <audio id="complete-sound" src="https://actions.google.com/sounds/v1/cartoon/siren_whistle.ogg" preload="auto"></audio>
+    
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 no-print"></div>
+
+    <div class="max-w-[1800px] mx-auto space-y-6">
+        <header class="glass-panel p-6 rounded-3xl flex flex-col xl:flex-row justify-between items-center gap-6 no-print">
+            <div class="flex items-center gap-6">
+                <div>
+                    <h1 class="text-2xl font-extrabold tracking-tighter uppercase">LCJ Mastery <span class="text-[#10a37f]">GPT</span></h1>
+                    <div class="flex items-center gap-4 mt-1">
+                        <button id="prev-week-btn" class="hover:text-emerald-500 font-bold">◀</button>
+                        <p id="week-indicator" class="text-[10px] font-bold opacity-60 uppercase tracking-widest text-emerald-400">Loading...</p>
+                        <button id="next-week-btn" class="hover:text-emerald-500 font-bold">▶</button>
+                    </div>
+                </div>
+                <div class="border-l border-white/10 pl-6 text-center">
+                    <p id="live-clock" class="text-3xl font-black tabular-nums">00:00:00</p>
+                    <p id="live-date" class="text-[9px] font-bold text-emerald-500 uppercase">CALCULATING...</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-4 bg-black/10 p-3 rounded-2xl border border-white/5">
+                <!-- Timer / Stopwatch Section -->
+                <div class="flex items-center gap-3 px-4 border-r border-white/10">
+                    <select id="timer-mode" class="bg-transparent border border-white/10 rounded text-[9px] p-1 outline-none">
+                        <option value="timer">Timer</option>
+                        <option value="stopwatch">Stopwatch</option>
+                    </select>
+                    <input type="number" id="timer-input" value="25" min="1" max="999" class="w-12 bg-transparent border border-white/10 rounded text-xs p-1 text-center outline-none">
+                    <span id="tm-display" class="text-sm font-bold tabular-nums">25:00</span>
+                    <button id="tm-toggle" class="px-3 py-1 bg-emerald-600 text-white text-[10px] font-bold rounded-lg uppercase">Start</button>
+                    <button id="tm-reset" class="px-2 py-1 bg-red-600 text-white text-[10px] font-bold rounded-lg uppercase">Reset</button>
+                </div>
+                <div class="flex gap-2 ml-4">
+                    <button id="export-btn" class="px-3 py-1.5 border border-emerald-500/30 rounded-lg text-[10px] font-bold hover:bg-emerald-500 uppercase">Export</button>
+                    <button id="import-btn" class="px-3 py-1.5 border border-amber-500/30 rounded-lg text-[10px] font-bold hover:bg-amber-500 uppercase">Import</button>
+                    <button id="notification-btn" class="relative px-3 py-1.5 border border-blue-500/30 rounded-lg text-[10px] font-bold hover:bg-blue-500 uppercase">
+                        🔔
+                        <span id="notification-badge" class="notification-badge hidden">0</span>
+                    </button>
+                    <div class="theme-toggle" id="theme-toggle">
+                        <div class="theme-toggle-slider">🌙</div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Notification Panel -->
+        <div id="notification-panel" class="hidden glass-panel rounded-2xl p-4 no-print">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-sm font-bold uppercase">Notifications</h3>
+                <button onclick="clearNotifications()" class="text-[9px] text-red-400 hover:text-red-300">Clear All</button>
+            </div>
+            <div id="notification-list" class="space-y-2"></div>
+        </div>
+
+        <div id="stats-injector" class="no-print"></div>
+
+        <main id="weekly-dashboard" class="no-print overflow-x-auto">
+            <div id="days-container"></div>
+        </main>
+
+        <section id="report-container" class="glass-panel p-8 rounded-3xl"></section>
+    </div>
+
+    <div id="ai-chat-widget" class="fixed bottom-24 right-5 z-[9998] flex flex-col items-end no-print">
+        <div id="chat-window" class="hidden w-80 h-[500px] glass-panel rounded-3xl mb-4 flex flex-col shadow-2xl overflow-hidden border border-emerald-500/30">
+            <div class="p-4 bg-[#10a37f] text-white flex justify-between items-center font-bold text-xs uppercase tracking-widest">
+                <span>GPT-4o Strategist</span>
+                <button onclick="toggleChat()">✕</button>
+            </div>
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 text-[11px] leading-relaxed"></div>
+            <div class="p-3 bg-black/20 border-t border-white/10 flex gap-2">
+                <input type="text" id="chat-input" placeholder="Ask ChatGPT about your week..." class="flex-1 bg-transparent border border-white/10 rounded-xl p-2 text-xs outline-none">
+                <button id="ask-ai-btn" class="bg-emerald-600 px-3 py-2 rounded-xl text-white">🚀</button>
+            </div>
+        </div>
+        <button onclick="toggleChat()" class="w-14 h-14 bg-[#10a37f] rounded-full shadow-2xl flex items-center justify-center text-2xl hover:scale-110 active:scale-95 transition-all">🤖</button>
+    </div>
+
+    <!-- Edit Task Modal -->
+    <div id="edit-modal" class="hidden fixed inset-0 bg-black/70 z-[9999] flex items-center justify-center no-print">
+        <div class="glass-panel p-6 rounded-3xl w-96 space-y-4">
+            <h3 class="text-lg font-bold uppercase">Edit Task</h3>
+            <input type="text" id="edit-desc" class="w-full bg-black/10 border border-white/10 p-3 rounded-xl text-xs outline-none" placeholder="Task Description">
+            <input type="text" id="edit-time" class="w-full bg-black/10 border border-white/10 p-3 rounded-xl text-xs outline-none" placeholder="Time Slot">
+            <div class="flex gap-2">
+                <button onclick="saveEdit()" class="flex-1 bg-emerald-600 py-2 rounded-xl text-xs font-bold uppercase">Save</button>
+                <button onclick="closeEditModal()" class="flex-1 bg-red-600 py-2 rounded-xl text-xs font-bold uppercase">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="import-file-input" class="hidden" accept=".json">
+    <script src="script.js"></script>
+</body>
+</html>
